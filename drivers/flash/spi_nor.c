@@ -792,7 +792,7 @@ static int spi_nor_read(const struct device *dev, off_t addr, void *dest,
 	int ret;
 
 	/* should be between 0 and flash size */
-	if ((addr < 0) || ((addr + size) > flash_size)) {
+	if (addr < 0 || (uint64_t)addr > flash_size || size > flash_size - (size_t)addr) {
 		return -EINVAL;
 	}
 
@@ -862,7 +862,7 @@ static int spi_nor_write(const struct device *dev, off_t addr,
 	int ret;
 
 	/* should be between 0 and flash size */
-	if ((addr < 0) || ((size + addr) > flash_size)) {
+	if (addr < 0 || (uint64_t)addr > flash_size || size > flash_size - (size_t)addr) {
 		return -EINVAL;
 	}
 
@@ -942,7 +942,7 @@ static int spi_nor_erase(const struct device *dev, off_t addr, size_t size)
 	int ret;
 
 	/* erase area must be subregion of device */
-	if ((addr < 0) || ((size + addr) > flash_size)) {
+	if (addr < 0 || (uint64_t)addr > flash_size || size > flash_size - (size_t)addr) {
 		return -EINVAL;
 	}
 
