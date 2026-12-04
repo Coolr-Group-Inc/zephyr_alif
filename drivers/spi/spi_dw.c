@@ -655,6 +655,17 @@ static int spi_dw_configure(const struct device *dev,
 		ctrlr0 |= (spi->dwc_ssi) ? DWC_SSI_SPI_CTRLR0_SRL : DW_SPI_CTRLR0_SRL;
 	}
 
+	/* BAUDR accepts even divisors from 2 to 65534. Rounding down
+	 * overspeeds the part, and a truncated zero suppresses SCLK. */
+	uint32_t divider = 0;
+	if (!(config->operation & SPI_OP_MODE_SLAVE)) {
+		uint32_t minimum = clk_freq / config->frequency + (clk_freq % config->frequency != 0);
+		if (!clk_freq || minimum > 65534U) {
+			return -EINVAL;
+		}
+		divider = MAX(2U, (minimum + 1U) & ~1U);
+	}
+
 	/* Installing the configuration */
 	write_ctrlr0(dev, ctrlr0);
 
@@ -665,8 +676,7 @@ static int spi_dw_configure(const struct device *dev,
 
 	if (!spi_dw_is_slave(spi)) {
 		/* Baud rate and Slave select, for master only */
-		write_baudr(dev, SPI_DW_CLK_DIVIDER(clk_freq,
-						    config->frequency));
+		write_baudr(dev, divider);
 		write_ser(dev, 1 << config->slave);
 	}
 
@@ -685,8 +695,7 @@ static int spi_dw_configure(const struct device *dev,
 		LOG_DBG("Installed master config %p: freq %uHz (div = %u),"
 			    " ws/dfs %u/%u, mode %u/%u/%u, slave %u",
 			    config, config->frequency,
-			    SPI_DW_CLK_DIVIDER(info->clock_frequency,
-					       config->frequency),
+			    divider,
 			    SPI_WORD_SIZE_GET(config->operation), spi->dfs,
 			    (SPI_MODE_GET(config->operation) &
 			     SPI_MODE_CPOL) ? 1 : 0,
