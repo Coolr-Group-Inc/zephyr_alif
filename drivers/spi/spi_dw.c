@@ -281,13 +281,15 @@ static bool spi_dw_dma_has_more_data(const struct spi_dw_dma_state *state)
 /**
  * Setup RX DMA channel for current chunk
  */
+/* Shared dummy words: helpers and the transfer loop must compare the same addresses. */
+static uint32_t dummy_tx = 0xFF, dummy_rx;
+
 static int spi_dw_dma_setup_rx_channel(const struct device *dev,
 				       struct dma_config *dma_cfg,
 				       struct dma_block_config *dma_block_cfg,
 				       void *rx_ptr, size_t chunk)
 {
 	const struct spi_dw_config *info = dev->config;
-	static uint32_t dummy_rx;
 	uint32_t burstlen;
 	int ret;
 
@@ -334,7 +336,6 @@ static int spi_dw_dma_setup_tx_channel(const struct device *dev,
 				       const void *tx_ptr, size_t chunk)
 {
 	const struct spi_dw_config *info = dev->config;
-	static uint32_t dummy_tx = 0xFF;
 	uint32_t dw_spi_txftlr_dflt = (info->fifo_depth * 1) / 2;
 	uint32_t burst_length;
 	int ret;
@@ -427,7 +428,7 @@ static int spi_dw_dma_transceive(const struct device *dev,
 	struct spi_dw_data *spi = dev->data;
 	struct spi_dw_dma_state *state = &spi->dma_state;
 	int ret = 0;
-	static uint32_t dummy_tx = 0xFF, dummy_rx;
+	/* Dummy DMA addresses are shared with the channel setup helpers. */
 
 	/* Initialize transfer state in device data */
 	state->tx_idx = 0;
